@@ -1,14 +1,6 @@
 pipeline {
     agent any
 
-    parameters {
-        string(name: 'REPO_URL', defaultValue: 'https://github.com', description: 'URL собственного Fork')
-        string(name: 'GIT_BRANCH', defaultValue: 'master', description: 'Ветка для Checkout')
-        booleanParam(name: 'RUN_TESTS', defaultValue: true, description: 'Запускать ли тесты')
-        booleanParam(name: 'DEPLOY', defaultValue: false, description: 'Разрешать ли локальный деплой')
-        string(name: 'APP_PORT', defaultValue: '18080', description: 'Порт хоста для приложения (1024-65535)')
-    }
-
     stages {
         stage('Checkout') {
             steps {
