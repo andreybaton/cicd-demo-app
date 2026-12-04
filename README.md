@@ -112,3 +112,33 @@ Freelance Software & Systems Developer | Technical Writer
 ## 📚 License
 
 This project is licensed under the MIT License – see the `LICENSE` file for details.
+
+## Локальный запуск, Docker, Ansible и CI/CD
+
+### Запуск тестов и линтера
+```bash
+flake8 src tests
+coverage run -m unittest discover -s tests -v
+coverage xml -o coverage.xml
+```
+
+### Сборка и запуск в Docker
+```bash
+docker build -t student-app:local .
+docker run -d --name student-app -p 127.0.0.1:18080:8080 student-app:local
+```
+
+### Локальный деплой через Ansible
+```bash
+ansible-playbook --syntax-check ansible/deploy.yml
+ansible-playbook ansible/deploy.yml -e "app_image=student-app:local app_port=18080"
+```
+
+### Адрес и эндпоинты локального HTTP-сервиса
+* Healthcheck: `http://127.0.0.1:18080/health`
+* Сложение чисел: `http://127.0.0`
+
+### Остановка и удаление только учебного контейнера
+```bash
+docker stop student-app && docker rm student-app
+```
