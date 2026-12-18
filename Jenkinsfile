@@ -86,11 +86,11 @@ pipeline {
                     docker build -t "${env.IMAGE_TAG}" -t "student-app:latest" .
 
                     cat <<EOF > build-info.txt
-Build Number: ${env.BUILD_NUMBER}
-Git Branch: ${params.GIT_BRANCH}
-Commit SHA: ${env.FULL_SHA}
-Docker Image: ${env.IMAGE_TAG}
-EOF
+                    Build Number: ${env.BUILD_NUMBER}
+                    Git Branch: ${params.GIT_BRANCH}
+                    Commit SHA: ${env.FULL_SHA}
+                    Docker Image: ${env.IMAGE_TAG}
+                    EOF
                 """
                 echo "Образ ${env.IMAGE_TAG} собран, build-info.txt сформирован."
             }

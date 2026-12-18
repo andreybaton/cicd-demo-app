@@ -1,5 +1,5 @@
 ---
-- name: Deploy student-app container locally
+- name: Deploy student-app container locally with rollback
   hosts: localhost
   connection: local
   gather_facts: false
@@ -10,27 +10,60 @@
     container_name: "student-app"
 
   tasks:
-    - name: Run or update student-app container
-      community.docker.docker_container:
+    - name: 1. Получить информацию о текущем запущенном контейнере (для отката)
+      community.docker.docker_container_info:
         name: "{{ container_name }}"
-        image: "{{ app_image }}"
-        state: started
-        restart_policy: unless-stopped
-        pull: false
-        ports:
-          - "127.0.0.1:{{ app_port }}:8080"
+      register: previous_container
 
-    - name: Wait for /health endpoint to return HTTP 200 and status ok
-      ansible.builtin.uri:
-        url: "http://127.0.0.1:{{ app_port }}/health"
-        method: GET
-        status_code: 200
-        return_content: true
-      register: health_check
-      until: >
-        health_check.status == 200 and
-        (health_check.json is defined) and
-        (health_check.json.status == 'ok')
-      retries: 10
-      delay: 2
-  
+    - name: Сохранить имя предыдущего образа, если контейнер существовал
+      ansible.builtin.set_fact:
+        rollback_image: "{{ previous_container.container.Config.Image }}"
+      when: previous_container.exists
+
+    - name: 2. Попытка развернуть новую версию и проверить её здоровье
+      block:
+        - name: Запустить или обновить контейнер student-app
+          community.docker.docker_container:
+            name: "{{ container_name }}"
+            image: "{{ app_image }}"
+            state: started
+            restart_policy: unless-stopped
+            pull: false
+            ports:
+              - "127.0.0.1:{{ app_port }}:8080"
+
+        - name: Проверить доступность /health (ожидаем HTTP 200 и status=ok)
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ app_port }}/health"
+            method: GET
+            status_code: 200
+            return_content: true
+          register: health_check
+          until: >
+            health_check.status == 200 and
+            (health_check.json is defined) and
+            (health_check.json.status == 'ok')
+          retries: 10
+          delay: 2
+
+      rescue:
+        - name: Удалить сломанный контейнер новой версии
+          community.docker.docker_container:
+            name: "{{ container_name }}"
+            state: absent
+            force_kill: true
+
+        - name: Откатить на предыдущую рабочую версию образа
+          community.docker.docker_container:
+            name: "{{ container_name }}"
+            image: "{{ rollback_image }}"
+            state: started
+            restart_policy: unless-stopped
+            pull: false
+            ports:
+              - "127.0.0.1:{{ app_port }}:8080"
+          when: rollback_image is defined
+
+        - name: Завершить деплой с ошибкой после отката (чтобы Jenkins пометил сборку как FAILURE)
+          ansible.builtin.fail:
+            msg: "Деплой версии {{ app_image }} провалился! Выполнен откат на {{ rollback_image | default('удаление контейнера, так как предыдущей версии не было') }}."
