@@ -12,6 +12,8 @@ def handle_request(raw_path: str):
     route = parsed.path
 
     if route == "/health":
+        if os.getenv("SIMULATE_FAILURE") == "1":
+            return 500, {"status": "error"}
         return 200, {"status": "ok"}
 
     if route == "/add":
